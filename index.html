@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>LED Lamp Controller</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <style>
+        /* Same CSS as before */
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { 
+            font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container {
+            max-width: 500px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            padding: 25px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+        }
+        .header { text-align: center; margin-bottom: 30px; }
+        h1 { color: #333; font-size: 28px; margin-bottom: 5px; }
+        .status { font-size: 14px; color: #666; margin-bottom: 20px; }
+        .connected { color: #4CAF50; }
+        .disconnected { color: #f44336; }
+        
+        .control-group {
+            margin-bottom: 25px;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 15px;
+        }
+        .control-title {
+            font-size: 18px;
+            font-weight: 600;
+            margin-bottom: 15px;
+            color: #333;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        /* Power Switch */
+        .switch {
+            position: relative;
+            display: inline-block;
+            width: 60px;
+            height: 34px;
+        }
+        .switch input { opacity: 0; width: 0; height: 0; }
+        .slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background-color: #ccc;
+            transition: .4s;
+            border-radius: 34px;
+        }
+        .slider:before {
+            position: absolute;
+            content: "";
+            height: 26px;
+            width: 26px;
+            left: 4px;
+            bottom: 4px;
+            background-color: white;
+            transition: .4s;
+            border-radius: 50%;
+        }
+        input:checked + .slider { background-color: #4CAF50; }
+        input:checked + .slider:before { transform: translateX(26px); }
+        
+        /* Slider */
+        .slider-container { margin-top: 10px; }
+        .slider-value {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 5px;
+            font-size: 14px;
+        }
+        input[type="range"] {
+            width: 100%;
+            height: 10px;
+            -webkit-appearance: none;
+            background: linear-gradient(to right, #4CAF50, #FFC107, #f44336);
+            border-radius: 5px;
+            outline: none;
+        }
+        
+        /* Color Picker */
+        #colorPicker {
+            width: 100%;
+            height: 150px;
+            border-radius: 10px;
+            border: 2px solid #ddd;
+            margin-top: 10px;
+        }
+        
+        /* Quick Colors */
+        .color-buttons {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+            margin-top: 15px;
+        }
+        .color-btn {
+            height: 50px;
+            border: none;
+            border-radius: 10px;
+            font-size: 20px;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+        .color-btn:active { transform: scale(0.95); }
+        
+        /* Effects */
+        .effect-buttons {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            margin-top: 15px;
+        }
+        .effect-btn {
+            padding: 12px;
+            border: 2px solid #4CAF50;
+            background: white;
+            color: #4CAF50;
+            border-radius: 10px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .effect-btn.active {
+            background: #4CAF50;
+            color: white;
+        }
+        
+        /* Connect Button */
+        #connectBtn {
+            width: 100%;
+            padding: 16px;
+            background: #2196F3;
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 18px;
+            font-weight: 600;
+            cursor: pointer;
+            margin-top: 20px;
+            transition: background 0.3s;
+        }
+        #connectBtn:hover { background: #1976D2; }
+        #connectBtn:disabled { background: #ccc; cursor: not-allowed; }
+        
+        /* Icons */
+        .icon { font-size: 20px; }
+        
+        @media (max-width: 500px) {
+            .container { padding: 15px; }
+            .control-group { padding: 15px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>LED Lamp Controller</h1>
+            <div class="status disconnected" id="status">Disconnected</div>
+        </div>
+        
+        <div class="control-group">
+            <div class="control-title">
+                <span class="icon">⚡</span> Power Control
+            </div>
+            <label class="switch">
+                <input type="checkbox" id="powerSwitch" disabled>
+                <span class="slider"></span>
+            </label>
+        </div>
+        
+        <div class="control-group">
+            <div class="control-title">
+                <span class="icon">🔆</span> Brightness
+            </div>
+            <div class="slider-container">
+                <input type="range" min="0" max="255" value="120" id="brightnessSlider" disabled>
+                <div class="slider-value">
+                    <span>0</span>
+                    <span id="brightnessValue">120</span>
+                    <span>255</span>
+                </div>
+            </div>
+        </div>
+        
+        <div class="control-group">
+            <div class="control-title">
+                <span class="icon">🎨</span> Color Picker
+            </div>
+            <input type="color" id="colorPicker" value="#ffffff" disabled>
+            
+            <div class="color-buttons">
+                <button class="color-btn" style="background:#ff4444;" data-color="#ff4444">❤️</button>
+                <button class="color-btn" style="background:#44ff44;" data-color="#44ff44">💚</button>
+                <button class="color-btn" style="background:#4444ff;" data-color="#4444ff">💙</button>
+                <button class="color-btn" style="background:#ffffff;border:2px solid #ddd;" data-color="#ffffff">⚪</button>
+            </div>
+        </div>
+        
+        <div class="control-group">
+            <div class="control-title">
+                <span class="icon">✨</span> Effects
+            </div>
+            <div class="effect-buttons">
+                <button class="effect-btn" data-effect="0">Solid</button>
+                <button class="effect-btn" data-effect="1">Rainbow</button>
+                <button class="effect-btn" data-effect="2">Breathing</button>
+            </div>
+        </div>
+        
+        <button id="connectBtn">Connect to Lamp</button>
+    </div>
+
+    <script>
+        let device = null;
+        let server = null;
+        let service = null;
+        let powerChar = null;
+        let brightnessChar = null;
+        let colorChar = null;
+        let effectChar = null;
+        let isConnected = false;
+        
+        // BLE UUIDs
+        const SERVICE_UUID = '4fafc201-1fb5-459e-8fcc-c5c9c331914b';
+        const POWER_UUID = 'beb5483e-36e1-4688-b7f5-ea07361b26a8';
+        const BRIGHTNESS_UUID = 'a3dc9c2e-7b5c-4a8a-bf7c-123456789abc';
+        const COLOR_UUID = 'd4f5a7c8-9b1e-4f3a-a6d2-789012345def';
+        const EFFECT_UUID = 'e6f7b8d9-0c2f-5g4b-b7e3-890123456fgh';
+        
+        // DOM Elements
+        const statusEl = document.getElementById('status');
+        const connectBtn = document.getElementById('connectBtn');
+        const powerSwitch = document.getElementById('powerSwitch');
+        const brightnessSlider = document.getElementById('brightnessSlider');
+        const brightnessValue = document.getElementById('brightnessValue');
+        const colorPicker = document.getElementById('colorPicker');
+        const colorButtons = document.querySelectorAll('.color-btn');
+        const effectButtons = document.querySelectorAll('.effect-btn');
+        
+        function updateUI(enabled) {
+            powerSwitch.disabled = !enabled;
+            brightnessSlider.disabled = !enabled;
+            colorPicker.disabled = !enabled;
+            colorButtons.forEach(btn => btn.disabled = !enabled);
+            effectButtons.forEach(btn => btn.disabled = !enabled);
+            statusEl.textContent = enabled ? 'Connected to SmartLEDLamp' : 'Disconnected';
+            statusEl.className = enabled ? 'status connected' : 'status disconnected';
+            connectBtn.textContent = enabled ? 'Disconnect' : 'Connect to Lamp';
+        }
+        
+        async function connect() {
+            try {
+                if (!navigator.bluetooth) {
+                    alert('Web Bluetooth not supported. Use Chrome on Android or iOS.');
+                    return;
+                }
+                
+                statusEl.textContent = 'Scanning for devices...';
+                
+                device = await navigator.bluetooth.requestDevice({
+                    filters: [{ name: 'SmartLEDLamp' }],
+                    optionalServices: [SERVICE_UUID]
+                });
+                
+                statusEl.textContent = 'Connecting...';
+                server = await device.gatt.connect();
+                
+                statusEl.textContent = 'Discovering services...';
+                service = await server.getPrimaryService(SERVICE_UUID);
+                
+                // Get characteristics
+                powerChar = await service.getCharacteristic(POWER_UUID);
+                brightnessChar = await service.getCharacteristic(BRIGHTNESS_UUID);
+                colorChar = await service.getCharacteristic(COLOR_UUID);
+                effectChar = await service.getCharacteristic(EFFECT_UUID);
+                
+                isConnected = true;
+                updateUI(true);
+                
+                device.addEventListener('gattserverdisconnected', () => {
+                    isConnected = false;
+                    updateUI(false);
+                });
+                
+            } catch (error) {
+                console.error('Connection failed:', error);
+                statusEl.textContent = 'Connection failed: ' + error.message;
+                updateUI(false);
+            }
+        }
+        
+        function disconnect() {
+            if (device && device.gatt.connected) {
+                device.gatt.disconnect();
+            }
+            isConnected = false;
+            updateUI(false);
+        }
+        
+        async function writeCharacteristic(char, value) {
+            if (!isConnected || !char) return;
+            try {
+                await char.writeValue(value);
+            } catch (error) {
+                console.error('Write failed:', error);
+            }
+        }
+        
+        // Event Listeners
+        connectBtn.addEventListener('click', () => {
+            if (isConnected) {
+                disconnect();
+            } else {
+                connect();
+            }
+        });
+        
+        powerSwitch.addEventListener('change', async (e) => {
+            const value = e.target.checked ? new Uint8Array([1]) : new Uint8Array([0]);
+            await writeCharacteristic(powerChar, value);
+        });
+        
+        brightnessSlider.addEventListener('input', async (e) => {
+            const value = parseInt(e.target.value);
+            brightnessValue.textContent = value;
+            await writeCharacteristic(brightnessChar, new Uint8Array([value]));
+        });
+        
+        colorPicker.addEventListener('input', async (e) => {
+            const hex = e.target.value;
+            const r = parseInt(hex.substr(1, 2), 16);
+            const g = parseInt(hex.substr(3, 2), 16);
+            const b = parseInt(hex.substr(5, 2), 16);
+            await writeCharacteristic(colorChar, new Uint8Array([r, g, b]));
+        });
+        
+        colorButtons.forEach(btn => {
+            btn.addEventListener('click', async (e) => {
+                const hex = e.target.dataset.color;
+                colorPicker.value = hex;
+                const r = parseInt(hex.substr(1, 2), 16);
+                const g = parseInt(hex.substr(3, 2), 16);
+                const b = parseInt(hex.substr(5, 2), 16);
+                await writeCharacteristic(colorChar, new Uint8Array([r, g, b]));
+            });
+        });
+        
+        effectButtons.forEach(btn => {
+            btn.addEventListener('click', async (e) => {
+                effectButtons.forEach(b => b.classList.remove('active'));
+                e.target.classList.add('active');
+                const effect = parseInt(e.target.dataset.effect);
+                await writeCharacteristic(effectChar, new Uint8Array([effect]));
+            });
+        });
+        
+        updateUI(false);
+    </script>
+</body>
+</html>
